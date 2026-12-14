@@ -54,7 +54,7 @@ class TicketEscalationAdmin(admin.ModelAdmin):
 
 @admin.register(Ticket)
 class TicketAdmin(admin.ModelAdmin):
-    list_display = ('id', 'title', 'status', 'category', 'assigned_to', 'escalation_count', 'last_escalation_at', 'created')
+    list_display = ('id', 'title', 'owner', 'status', 'category', 'assigned_to', 'escalation_count', 'last_escalation_at', 'created')
     list_filter = ('status', 'category')
     search_fields = ('title', 'interaction_id')
 
