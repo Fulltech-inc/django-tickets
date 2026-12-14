@@ -567,6 +567,8 @@ def reports_view(request):
         tickets = tickets.filter(category__id=category_filter)
         context['category_filter'] = category_filter
 
+    logger.info(f"Report generation failed: {tickets}")
+
     context['tickets'] = tickets
     context['total_tickets'] = tickets.count()
     context['open_tickets'] = tickets.exclude(status='DONE').count()
