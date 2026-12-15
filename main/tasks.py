@@ -5,6 +5,8 @@ from django.utils import timezone
 from django.db.models import Prefetch
 from datetime import timedelta
 
+from .report_filters import apply_date_range, resolve_date_range
+
 
 def generate_report_task(report_id):
     from .models import GeneratedReport, Ticket, TicketEscalation
@@ -21,17 +23,9 @@ def generate_report_task(report_id):
         status_filter = filters.get('status')
         assigned_to_filter = filters.get('assigned_to')
         category_filter = filters.get('category')
-        date_filter = filters.get('date_filter', 'all')
-
-        today = timezone.now().date()
-        if date_filter == 'today':
-            start_date = end_date = str(today)
-        elif date_filter == 'week':
-            start_date = str(today - timedelta(days=7))
-            end_date = str(today)
-        elif date_filter == 'month':
-            start_date = str(today - timedelta(days=30))
-            end_date = str(today)
+        date_filter, start_date, end_date = resolve_date_range(
+            filters.get('date_filter', 'all'), start_date, end_date
+        )
 
         tickets = Ticket.objects.all().select_related(
             'assigned_to', 'owner', 'category', 'sub_category', 'waiting_for'
@@ -43,12 +37,7 @@ def generate_report_task(report_id):
             'followup_set',
         ).order_by('-created')
 
-        if start_date and end_date:
-            from django.utils.dateparse import parse_date
-            sd = parse_date(start_date)
-            ed = parse_date(end_date)
-            if sd and ed:
-                tickets = tickets.filter(created__date__gte=sd, created__date__lte=ed)
+        tickets = apply_date_range(tickets, start_date, end_date)
 
         if status_filter:
             tickets = tickets.filter(status=status_filter)
@@ -63,8 +52,8 @@ def generate_report_task(report_id):
 
         # Info row
         filter_parts = []
-        if start_date and end_date:
-            filter_parts.append(f"Date: {start_date} to {end_date}")
+        if start_date or end_date:
+            filter_parts.append(f"Date: {start_date or '…'} to {end_date or '…'}")
         if status_filter:
             filter_parts.append(f"Status: {status_filter}")
         if category_filter:

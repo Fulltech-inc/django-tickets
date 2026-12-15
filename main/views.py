@@ -25,6 +25,7 @@ from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer,
 
 # Local
 from .activity_utils import log_activity
+from .report_filters import apply_date_range, resolve_date_range
 from .forms import AttachmentForm, FollowupForm, TicketCreateForm, TicketEditForm, UserSettingsForm
 from .models import (
     Attachment,
@@ -535,27 +536,15 @@ def reports_view(request):
     status_filter = request.GET.get('status')
     assigned_to_filter = request.GET.get('assigned_to')
     category_filter = request.GET.get('category')
-    date_filter = request.GET.get('date_filter', 'all')
-
-    today = timezone.now().date()
-    if date_filter == 'today':
-        start_date = end_date = today
-    elif date_filter == 'week':
-        start_date = today - timedelta(days=7); end_date = today
-    elif date_filter == 'month':
-        start_date = today - timedelta(days=30); end_date = today
+    date_filter, start_date, end_date = resolve_date_range(
+        request.GET.get('date_filter', 'all'), start_date, end_date
+    )
 
     # Superusers see all tickets, staff see all tickets
     tickets = Ticket.objects.all().select_related('assigned_to', 'owner', 'category', 'sub_category')
-
-    if start_date and end_date:
-        from django.utils.dateparse import parse_date
-        start_date = parse_date(start_date) if isinstance(start_date, str) else start_date
-        end_date = parse_date(end_date) if isinstance(end_date, str) else end_date
-        if start_date and end_date:
-            tickets = tickets.filter(created__date__gte=start_date, created__date__lte=end_date)
-            context['start_date'] = start_date
-            context['end_date'] = end_date
+    tickets = apply_date_range(tickets, start_date, end_date)
+    context['start_date'] = start_date
+    context['end_date'] = end_date
 
     if status_filter:
         tickets = tickets.filter(status=status_filter)

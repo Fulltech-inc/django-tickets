@@ -46,6 +46,9 @@
   .btn-reset { background: none; border: 1px solid #e2e8f0; border-radius: 6px;
                padding: 7px 12px; font-size: 13px; color: #64748b; cursor: pointer; height: 36px; text-decoration: none; }
 
+  .btn-apply { background: #1e40af; border-color: #1e40af; color: #fff; font-weight: 600; }
+  .btn-apply:hover { opacity: .9; }
+
   .quick-pills { display: flex; gap: 6px; margin-bottom: 12px; }
   .quick-pill {
     padding: 4px 12px; border-radius: 20px; border: 1px solid #e2e8f0;
@@ -137,11 +140,14 @@
       <div class="filter-row">
         <div class="filter-group">
           <label>Start Date</label>
-          <input type="date" name="start_date" value="{{ start_date|date:'Y-m-d' }}">
+          <input type="date" name="start_date" class="date-input" value="{{ start_date|date:'Y-m-d' }}">
         </div>
         <div class="filter-group">
           <label>End Date</label>
-          <input type="date" name="end_date" value="{{ end_date|date:'Y-m-d' }}">
+          <input type="date" name="end_date" class="date-input" value="{{ end_date|date:'Y-m-d' }}">
+        </div>
+        <div class="filter-group" style="justify-content:flex-end;flex:0 0 auto;min-width:0;">
+          <button type="submit" class="btn-reset btn-apply">Apply</button>
         </div>
         <div class="filter-group">
           <label>Status</label>
@@ -319,7 +325,7 @@
       <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
         <h4 class="panel-title">
           Ticket Details
-          {% if start_date and end_date %} &mdash; {{ start_date|date:"Y-m-d" }} to {{ end_date|date:"Y-m-d" }}{% endif %}
+          {% if start_date or end_date %} &mdash; {{ start_date|date:"Y-m-d"|default:"…" }} to {{ end_date|date:"Y-m-d"|default:"…" }}{% endif %}
         </h4>
         <span style="font-size:12px;color:#64748b;">{{ tickets|length }} tickets</span>
       </div>
@@ -469,9 +475,17 @@ $(function(){
   });
 
   // Quick date pills
+  // A quick pill replaces any typed dates, so clear them first
   $('.quick-pill').on('click', function(){
     $('#date_filter_input').val($(this).data('val'));
+    $('#filter-form .date-input').val('');
     $('#filter-form').submit();
+  });
+
+  // Typing a date switches to a custom range (applied with the Apply button or Enter)
+  $('#filter-form .date-input').on('change input', function(){
+    $('#date_filter_input').val('custom');
+    $('.quick-pill').removeClass('active');
   });
 
   // Auto-submit on select changes
@@ -495,7 +509,8 @@ function queueReport() {
   btn.style.opacity = '0.6';
   btn.disabled = true;
 
-  var params = new URLSearchParams(window.location.search);
+  // Use what is in the filter bar now, even if it has not been applied yet
+  var params = new URLSearchParams(new FormData(document.getElementById('filter-form')));
 
   fetch("{% url 'queue_report' %}?" + params.toString(), {
     headers: { 'X-Requested-With': 'XMLHttpRequest' }
